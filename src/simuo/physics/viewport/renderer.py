@@ -17,9 +17,12 @@ from OpenGL.GL.shaders import compileProgram, compileShader
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtCore import Qt, QTimer, QPoint
 from PySide6.QtGui import QCursor
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import QWidget
 
 from simuo.physics.viewport.ray import Ray
-from simuo.physics.viewport.mover import Mover
+from simuo.physics.viewport.mover import Mover, AXES
 from simuo.parts.part_assets import loadObjFlatShaded  # Compatibility export for existing callers
 
 
@@ -406,6 +409,35 @@ class Camera:
         direction = glm.normalize(glm.vec3(near_world) - origin)
         return (origin, direction)
 
+class OrientationTriad(QWidget):
+    def __init__(self, viewport):
+        super().__init__(viewport)
+        self.viewport = viewport
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.resize(96, 96)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        center = QPointF(self.width() / 2, self.height() / 2)
+        camera = self.viewport.camera
+
+        for name, axis, rgb in AXES:
+            x = float(glm.dot(axis, camera.right))
+            y = -float(glm.dot(axis, camera.up))
+            end = QPointF(center.x() + 32 * x, center.y() + 32 * y)
+            color = QColor.fromRgbF(*rgb)
+
+            painter.setPen(QPen(color, 3))
+            painter.drawLine(center, end)
+            painter.setBrush(color)
+            painter.drawEllipse(end, 3, 3)
+            painter.drawText(end + QPointF(5, -5), name.upper())
+
+        painter.end()
 
 class OpenGLViewport(QOpenGLWidget):
     def __init__(
@@ -457,6 +489,9 @@ class OpenGLViewport(QOpenGLWidget):
         )
 
         self.camera = Camera()
+
+        self.orientation_triad = OrientationTriad(self)
+        self.orientation_triad.raise_()
 
         self.keys = set()
 
@@ -822,7 +857,13 @@ class OpenGLViewport(QOpenGLWidget):
                 )
             ),
         )
-
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.orientation_triad.move(
+            12,
+            max(12, self.height() - self.orientation_triad.height() - 12),
+        )
+        self.orientation_triad.raise_()
     # ---------------------------------------------------------
     # RENDER
     # ---------------------------------------------------------
@@ -855,6 +896,8 @@ class OpenGLViewport(QOpenGLWidget):
         self.update_camera(
             delta_time
         )
+
+        self.orientation_triad.update()
 
         ratio = (
             self.devicePixelRatioF()
