@@ -17,13 +17,14 @@ from OpenGL.GL.shaders import compileProgram, compileShader
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtCore import Qt, QTimer, QPoint
 from PySide6.QtGui import QCursor
-from PySide6.QtCore import QPointF
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QWidget
 
 from simuo.physics.viewport.ray import Ray
-from simuo.physics.viewport.mover import Mover, AXES
+from simuo.physics.viewport.mover import Mover
 from simuo.parts.part_assets import loadObjFlatShaded  # Compatibility export for existing callers
+from simuo.rendering.overlays import draw_orientation_triad
 
 
 GIZMO_VERTEX_SHADER = """
@@ -420,23 +421,11 @@ class OrientationTriad(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        center = QPointF(self.width() / 2, self.height() / 2)
-        camera = self.viewport.camera
-
-        for name, axis, rgb in AXES:
-            x = float(glm.dot(axis, camera.right))
-            y = -float(glm.dot(axis, camera.up))
-            end = QPointF(center.x() + 32 * x, center.y() + 32 * y)
-            color = QColor.fromRgbF(*rgb)
-
-            painter.setPen(QPen(color, 3))
-            painter.drawLine(center, end)
-            painter.setBrush(color)
-            painter.drawEllipse(end, 3, 3)
-            painter.drawText(end + QPointF(5, -5), name.upper())
-
+        draw_orientation_triad(
+            painter,
+            self.viewport.camera,
+            QRectF(self.rect()),
+        )
         painter.end()
 
 class OpenGLViewport(QOpenGLWidget):
