@@ -11,9 +11,9 @@ def polygon(points):
     return QPolygonF([QPointF(float(point[0]), float(point[1])) for point in points])
 
 TRIAD_AXES = (
-    ("X", (1, 0, 0), (0.85, 0.15, 0.15)),
-    ("Y", (0, 1, 0), (0.15, 0.80, 0.15)),
-    ("Z", (0, 0, 1), (0.15, 0.35, 0.90)),
+    ("X", (1, 0, 0), "#ed6867"),
+    ("Y", (0, 1, 0),  "#83c66d"),
+    ("Z", (0, 0, 1), "#6d9ff2"),
 )
 
 
@@ -27,12 +27,21 @@ def draw_orientation_triad(painter, camera, bounds):
         x = axis[0] * camera.right.x + axis[1] * camera.right.y + axis[2] * camera.right.z
         y = -(axis[0] * camera.up.x + axis[1] * camera.up.y + axis[2] * camera.up.z)
         end = center + QPointF(length * x, length * y)
-        color = QColor.fromRgbF(*rgb)
+        color = QColor(rgb)
 
         painter.setPen(QPen(color, 3))
         painter.drawLine(center, end)
         painter.setBrush(color)
-        painter.drawEllipse(end, 3, 3)
+        angle = math.atan2(y, x)
+        head_length = min(10, length * 0.3)
+        sides = [
+            QPointF(
+                end.x() - head_length * math.cos(angle + offset),
+                end.y() - head_length * math.sin(angle + offset),
+            )
+            for offset in (-0.45, 0.45)
+        ]
+        painter.drawPolygon(QPolygonF([end, *sides]))
         painter.drawText(end + QPointF(5, -5), name)
 
     painter.restore()
